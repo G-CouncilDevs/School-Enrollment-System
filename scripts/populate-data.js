@@ -18,7 +18,7 @@ try {
   // 1. Find existing employee approver (DO NOT DELETE OR ALTER EMPLOYEES)
   const employee = await Employee.findOne();
   if (!employee) {
-    throw new Error("No employee found in database! Please create an employee first.");
+    throw new Error("No employee found in database! Run scripts/create-admin.js first.");
   }
   console.log(`Using approver employee: ${employee.first_name} ${employee.last_name} (${employee.email})`);
 

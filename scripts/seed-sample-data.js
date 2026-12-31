@@ -15,15 +15,10 @@ await connectToMongoDB();
 try {
   console.log("Seeding sample data for testing...");
 
-  // 1. Find or create employee approver
-  let employee = await Employee.findOne();
+  // 1. Find employee approver
+  const employee = await Employee.findOne();
   if (!employee) {
-    employee = await Employee.create({
-      first_name: "Admin",
-      last_name: "User",
-      email: "admin@school.edu",
-    });
-    console.log("Created fallback employee:", employee.email);
+    throw new Error("No employee found in database! Run scripts/create-admin.js first.");
   }
 
   // 2. Clean up previous test seed (idempotent seed)
