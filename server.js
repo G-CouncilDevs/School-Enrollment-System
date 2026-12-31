@@ -16,6 +16,11 @@ import { errorHandler } from "./middleware/error_middleware.js";
 
 const app = express();
 app.use(express.json());
+// Express leaves req.body undefined when a request has no JSON body.
+app.use((req, res, next) => {
+  req.body ??= {};
+  next();
+});
 
 if (!process.env.SESSION_SECRET) {
   throw new Error("SESSION_SECRET is required");
