@@ -1,4 +1,4 @@
-import { deleteJson, putJson, requestJson } from "./api.js";
+import { deleteJson, fetchAll, postJson, putJson, requestJson } from "./api.js";
 import { PAGE_SIZE, state } from "./state.js";
 import {
   escapeHtml,
@@ -59,8 +59,86 @@ export function openStudentDialog(student) {
   form.elements.barangay.value = student.address?.barangay || "";
   form.elements.city.value = student.address?.city || "";
   form.elements.province.value = student.address?.province || "";
+  courseRecords = [];
+  document.querySelector("#record-list").innerHTML = "";
+  document.querySelector("#record-course").innerHTML = "";
   dialog.showModal();
+  loadCourseRecords().catch((error) => showToast(error.message, true));
 }
+
+// Course records of the student in the open dialog.
+let courseRecords = [];
+
+// Show the selected student's course records. Passed courses satisfy prerequisites.
+async function loadCourseRecords() {
+  const student = state.selectedStudent;
+  const records = await fetchAll(`/course-records?student=${student._id}`, "records");
+  if (state.selectedStudent !== student) return;
+  courseRecords = records;
+
+  document.querySelector("#record-list").innerHTML = records.length
+    ? records
+        .map((record) => {
+          const course = state.allCourses.find((c) => String(c._id) === String(record.course));
+          const name = course ? `${course.code} · ${course.name}` : record.course;
+          return `
+            <li>
+              <div>
+                <strong>${escapeHtml(name)}</strong>
+                <span class="sub">${escapeHtml(record.status.replace("_", " "))}</span>
+              </div>
+              <button type="button" class="btn light small danger-text" data-record-delete="${escapeHtml(record._id)}">Remove</button>
+            </li>
+          `;
+        })
+        .join("")
+    : '<li class="empty">No course records yet.</li>';
+
+  const passed = new Set(
+    records.filter((record) => record.status === "passed").map((record) => String(record.course)),
+  );
+  document.querySelector("#record-course").innerHTML =
+    '<option value="">Select a course…</option>' +
+    state.allCourses
+      .filter((course) => !passed.has(String(course._id)))
+      .map((course) => `<option value="${escapeHtml(course._id)}">${escapeHtml(course.code)} · ${escapeHtml(course.name)}</option>`)
+      .join("");
+}
+
+export async function addPassedCourse() {
+  const course = document.querySelector("#record-course")?.value;
+  if (!course || !state.selectedStudent) return;
+  try {
+    // Only one record without a semester is allowed per course, so update it if there is one.
+    const existing = courseRecords.find(
+      (record) => !record.semester && String(record.course) === course,
+    );
+    if (existing) {
+      // The old grade belonged to the failed or unfinished attempt.
+      await putJson(`/course-records/${existing._id}`, { status: "passed", grade: null });
+    } else {
+      await postJson("/course-records", { student: state.selectedStudent._id, course, status: "passed" });
+    }
+    await loadCourseRecords();
+    showToast("Course marked as passed.");
+  } catch (error) {
+    showToast(error.message, true);
+  }
+}
+
+export async function deleteCourseRecord(id) {
+  if (!window.confirm("Remove this course record?")) return;
+  try {
+    await deleteJson(`/course-records/${id}`);
+    await loadCourseRecords();
+    showToast("Course record removed.");
+  } catch (error) {
+    showToast(error.message, true);
+  }
+}
+
+// Identifies the newest request, so a slower, older response can't overwrite it.
+let latestStudentRequest = 0;
 
 export async function loadStudents(handleLoadError) {
   const input = document.querySelector("#student-search");

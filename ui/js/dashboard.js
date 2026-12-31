@@ -11,6 +11,8 @@ import {
 } from "./courses.js";
 import { state } from "./state.js";
 import {
+  addPassedCourse,
+  deleteCourseRecord,
   deleteSelectedStudent,
   loadStudents,
   openStudentDialog,
@@ -155,6 +157,12 @@ function bindDashboardEvents(loadData) {
   });
   document.querySelector("#student-delete-btn")?.addEventListener("click", () => {
     if (state.selectedStudent) deleteSelectedStudent(state.selectedStudent, loadData);
+  });
+
+  document.querySelector("#record-add")?.addEventListener("click", addPassedCourse);
+  document.querySelector("#record-list")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-record-delete]");
+    if (button) deleteCourseRecord(button.dataset.recordDelete);
   });
 
   document.querySelectorAll("[data-close]").forEach((button) => {
