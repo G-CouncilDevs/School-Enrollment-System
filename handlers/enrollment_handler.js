@@ -35,7 +35,6 @@ export async function createEnrollment(req, res, next) {
 
         if (newStudent) {
             studentData = {
-                _id: await nextStudentID(),
                 first_name: req.body.first_name,
                 middle_name: req.body.middle_name,
                 last_name: req.body.last_name,
@@ -120,6 +119,9 @@ export async function createEnrollment(req, res, next) {
             offerings
         )
  
+        // Assigned only once the request is valid, so rejected requests don't use up ids
+        if (newStudent) studentData._id = await nextStudentID()
+
         // Create the enrollment and claim a seat for each eligible course, all or nothing
         let result = null
         await session.withTransaction(async () => {
@@ -166,6 +168,9 @@ export async function createEnrollment(req, res, next) {
     }
     catch(err){
         if (err.code === 11000) {
+            if (err.keyPattern?._id) {
+                return res.status(409).json({error: "That student ID is already taken. Please try again."})
+            }
             return res.status(409).json({error: "This student is already enrolled for this semester"})
         }
         next(err)
