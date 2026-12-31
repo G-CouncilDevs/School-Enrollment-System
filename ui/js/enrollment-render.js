@@ -37,7 +37,7 @@ export function renderProgramMajor(programId, select) {
     ? majors
         .map(
           (major) =>
-            `<option value="${escapeHtml(major)}">${escapeHtml(major)}</option>`,
+            `<option value="${escapeHtml(major)}"${major === program.major ? " selected" : ""}>${escapeHtml(major)}</option>`,
         )
         .join("")
     : '<option value="">No major listed</option>';

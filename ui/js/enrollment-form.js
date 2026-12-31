@@ -643,6 +643,13 @@ export function bindEnrollmentEvents() {
   document.querySelectorAll("[data-majors]").forEach((select) => {
     select.addEventListener("change", (event) => {
       const container = event.target.closest("#new-part, #existing-part");
+      // Each major is its own program record, so switch to the one with this major.
+      const programSelect = container.querySelector("[data-programs]");
+      const current = enrollmentState.programs.find((p) => String(p._id) === programSelect.value);
+      const match = enrollmentState.programs.find(
+        (p) => p.name === current?.name && p.major === event.target.value,
+      );
+      if (match) programSelect.value = match._id;
       renderBlocks(container);
     });
   });
