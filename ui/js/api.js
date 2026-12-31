@@ -9,7 +9,8 @@ export async function requestJson(path, options = {}) {
     ...options,
   });
 
-  if (response.status === 401) {
+  // A 401 from the login form means wrong credentials, not an expired session.
+  if (response.status === 401 && path !== "/auth/login") {
     window.location.href = "/login.html";
     throw new Error("Session expired");
   }
