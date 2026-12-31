@@ -4,8 +4,22 @@ import Course from "../models/course_model.js";
 import { isId } from "../utils/validate.js";
 import { parsePage } from "../utils/pagination.js";
 
+// Check a program's course list. Returns an error message, or null when it is valid.
+async function checkCourses(courses) {
+    if (!Array.isArray(courses)) return "courses must be an array"
+
+    const ids = courses.map(entry => String(entry?.course))
+    if (ids.some(courseId => !isId(courseId))) return "Each course entry needs a valid course id"
+    if (new Set(ids).size !== ids.length) return "A course can only appear once in a program"
+    if (await Course.countDocuments({ _id: { $in: ids } }) !== ids.length) return "One or more courses do not exist"
+    return null
+}
+
 export async function createProgram(req, res, next) {
     try{
+        const error = await checkCourses(req.body.courses ?? [])
+        if (error) return res.status(400).json({error})
+
         const newProgram = new Program({
             name:   req.body.name,
             major:  req.body.major,
@@ -33,7 +47,7 @@ export async function getPrograms(req, res, next) {
         const [programs, total] = await Promise.all([
             Program.find(filter)
                 .populate({ path: "courses.course", select: "code name units" })
-                .sort({name: 1})
+                .sort({name: 1, _id: 1})
                 .skip((page - 1) * limit)
                 .limit(limit),
             Program.countDocuments(filter)
@@ -82,21 +96,8 @@ export async function updateProgram(req, res, next) {
         }
 
         if (req.body.courses !== undefined) {
-            if (!Array.isArray(req.body.courses)) {
-                return res.status(400).json({error: "courses must be an array"})
-            }
-
-            const ids = req.body.courses.map(entry => String(entry?.course))
-            if (ids.some(courseId => !isId(courseId))) {
-                return res.status(400).json({error: "Each course entry needs a valid course id"})
-            }
-            if (new Set(ids).size !== ids.length) {
-                return res.status(400).json({error: "A course can only appear once in a program"})
-            }
-            const found = await Course.countDocuments({ _id: { $in: ids } })
-            if (found !== ids.length) {
-                return res.status(400).json({error: "One or more courses do not exist"})
-            }
+            const error = await checkCourses(req.body.courses)
+            if (error) return res.status(400).json({error})
 
             changes.courses = req.body.courses.map(entry => ({
                 course:     entry.course,

@@ -53,7 +53,8 @@ export async function getStudents(req, res, next) {
             enrollmentFilter.program = req.query.program
         }
 
-        if (req.query.semester && !req.query.course) {
+        // With only a course, the semester is applied to the course lookup below
+        if (req.query.semester && (req.query.program || !req.query.course)) {
             if (!isId(req.query.semester)) {
                 return res.status(400).json({error: "Invalid semester id"})
             }
@@ -88,21 +89,16 @@ export async function getStudents(req, res, next) {
                 { first_name: expression },
                 { last_name: expression },
                 { middle_name: expression },
-                {
+                // Full names, as typed with or without the middle name
+                ...[["$first_name", "$last_name"], ["$first_name", "$middle_name", "$last_name"]].map(names => ({
                     $expr: {
                         $regexMatch: {
-                            input: {
-                                $concat: [
-                                    { $ifNull: ["$first_name", ""] },
-                                    " ",
-                                    { $ifNull: ["$last_name", ""] }
-                                ]
-                            },
+                            input: { $concat: names.flatMap((name, i) => [i ? " " : "", { $ifNull: [name, ""] }]) },
                             regex: safe,
                             options: "i"
                         }
                     }
-                }
+                }))
             ]
 
             const studentId = Number(search)
@@ -122,7 +118,7 @@ export async function getStudents(req, res, next) {
 
         const [students, total] = await Promise.all([
             Student.find(filter)
-                .sort({last_name: 1, first_name: 1})
+                .sort({last_name: 1, first_name: 1, _id: 1})
                 .skip((page - 1) * limit)
                 .limit(limit),
             Student.countDocuments(filter)

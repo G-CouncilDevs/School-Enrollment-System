@@ -4,8 +4,7 @@ export function getBlockYearLevel(block) {
     if (typeof block === "number") return block;
     if (block?.year_level) return Number(block.year_level);
     const s = String(block?.section_name || block || "");
-    const match = s.match(/(\d+)(?:st|nd|rd|th)?[-_ ]*(?:year|yr)?[-_ ]*[A-Za-z]/i) ||
-                  s.match(/[-_ ]?([1-4])[A-Za-z]/i) ||
-                  s.match(/([1-4])/);
+    const match = s.match(/(?<!\d)([1-4])(?:st|nd|rd|th)?[-_ ]*(?:year|yr)?[-_ ]*[A-Za-z]/i) ||
+                  s.match(/(?<!\d)([1-4])(?!\d)/);
     return match ? Number(match[1]) : null;
 }

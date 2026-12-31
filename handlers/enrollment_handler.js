@@ -23,6 +23,7 @@ import { getBlockYearLevel } from "../helper/year_helper.js";
 //   not_open              the course isn't offered (or is switched off) this semester
 //   already_passed        the student has already passed it
 //   missing_prerequisites a prerequisite hasn't been passed
+//   no_section            an extra course that no section teaches this semester
 //   no_seat               the course is full
 // The student can add a missing prerequisite afterwards with POST /course-enrollments.
 export async function createEnrollment(req, res, next) {
@@ -35,7 +36,6 @@ export async function createEnrollment(req, res, next) {
 
         if (newStudent) {
             studentData = {
-                _id: await nextStudentID(),
                 first_name: req.body.first_name,
                 middle_name: req.body.middle_name,
                 last_name: req.body.last_name,
@@ -82,6 +82,9 @@ export async function createEnrollment(req, res, next) {
         if (String(block.semester) !== String(semester._id)) {
             return res.status(400).json({error: "That block is not in this semester"})
         }
+        if (block.program && String(block.program) !== String(req.body.program)) {
+            return res.status(400).json({error: `Section ${block.section_name} belongs to a different program`})
+        }
 
         const standingYear = newStudent ? 1 : Number(req.body.standing_year)
         if (!newStudent && (!Number.isInteger(standingYear) || standingYear < 1 || standingYear > 4)) {
@@ -120,6 +123,25 @@ export async function createEnrollment(req, res, next) {
             offerings
         )
  
+        // An extra course is taken in the section that teaches it, not in the student's own block
+        const otherBlocks = await Block.find({
+            semester: semester._id,
+            "courses.course": { $in: selectedCourseIds.filter(id => !blockCourseIds.has(id)) }
+        }).sort({ section_name: 1, _id: 1 })
+        const findBlock = (courseId) => blockCourseIds.has(String(courseId))
+            ? block
+            : otherBlocks.find(b => b.courses.some(c => String(c.course) === String(courseId)))
+
+        const available = eligible.filter(({ course }) => findBlock(course._id))
+        for (const { course } of eligible) {
+            if (!findBlock(course._id)) {
+                skipped.push({ course: course._id, code: course.code, name: course.name, reason: "no_section" })
+            }
+        }
+
+        // Assigned only once the request is valid, so rejected requests don't use up ids
+        if (newStudent) studentData._id = await nextStudentID()
+
         // Create the enrollment and claim a seat for each eligible course, all or nothing
         let result = null
         await session.withTransaction(async () => {
@@ -136,15 +158,17 @@ export async function createEnrollment(req, res, next) {
                 block:         req.body.block,
                 standing_year: newStudent ? 1 : req.body.standing_year
             }], { session })
- 
+
+            await Block.updateOne({ _id: block._id }, { $addToSet: { students: student } }, { session })
+
             const enrolled = []
             const noSeat = []
-            for (const { course, capacity } of eligible) {
+            for (const { course, capacity } of available) {
                 const info = { course: course._id, code: course.code, name: course.name }
                 const record = await claimSeat({
                     enrollment: created,
                     courseId:   course._id,
-                    blockId:    block._id,
+                    blockId:    findBlock(course._id)._id,
                     source:     blockCourseIds.has(String(course._id)) ? "block" : "prerequisite",
                     capacity,
                     session
@@ -153,6 +177,12 @@ export async function createEnrollment(req, res, next) {
                 else noSeat.push({ ...info, reason: "no_seat" })
             }
  
+            // Throwing rolls everything back, so no enrollment is left without courses
+            if (enrolled.length === 0) {
+                const reasons = [...skipped, ...noSeat].map(c => `${c.code} (${c.reason.replaceAll("_", " ")})`)
+                throw Object.assign(new Error(`Not enrolled, no course is available: ${reasons.join(", ")}`), { status: 409 })
+            }
+
             result = { created, enrolled, noSeat }
         })
  
@@ -164,6 +194,9 @@ export async function createEnrollment(req, res, next) {
     }
     catch(err){
         if (err.code === 11000) {
+            if (err.keyPattern?._id) {
+                return res.status(409).json({error: "That student ID is already taken. Please try again."})
+            }
             return res.status(409).json({error: "This student is already enrolled for this semester"})
         }
         next(err)
@@ -273,6 +306,7 @@ export async function updateEnrollment(req, res, next) {
         const enrollment = await Enrollment.findById(id)
         if (!enrollment) return res.status(404).json({error: "Enrollment not found"})
  
+        const block = await Block.findById(enrollment.block)
         const changes = {}
  
         if (req.body.standing_year !== undefined) {
@@ -280,7 +314,6 @@ export async function updateEnrollment(req, res, next) {
             if (!Number.isInteger(yr) || yr < 1 || yr > 4) {
                 return res.status(400).json({error: "standing_year must be between 1 and 4"})
             }
-            const block = await Block.findById(enrollment.block)
             const blockYear = block?.year_level || getBlockYearLevel(block?.section_name)
             if (blockYear && blockYear !== yr) {
                 return res.status(400).json({
@@ -306,6 +339,13 @@ export async function updateEnrollment(req, res, next) {
             }
             if (!await Program.exists({ _id: req.body.program })) {
                 return res.status(400).json({error: "Program does not exist"})
+            }
+            // An unchanged program is allowed, so older mismatched enrollments stay editable
+            const programChanged = String(enrollment.program) !== String(req.body.program)
+            if (programChanged && block?.program && String(block.program) !== String(req.body.program)) {
+                return res.status(400).json({
+                    error: `Section ${block.section_name} belongs to a different program. Remove this enrollment and enroll the student in a section of the new program.`
+                })
             }
             changes.program = req.body.program
         }
@@ -347,6 +387,11 @@ export async function deleteEnrollment(req, res, next) {
  
             await CourseEnrollment.deleteMany({ enrollment: id }, { session })
             await Enrollment.deleteOne({ _id: id }, { session })
+            await Block.updateOne(
+                { _id: enrollment.block },
+                { $pull: { students: enrollment.student } },
+                { session }
+            )
             released = records.length
         })
  

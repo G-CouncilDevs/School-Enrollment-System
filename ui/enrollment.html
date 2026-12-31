@@ -50,14 +50,14 @@
         />
 
         <div class="panel-head">
-          <h1 id="enroll-title">Enroll a Student</h2>
+          <h1 id="enroll-title">Enroll a Student</h1>
           <div class="tabs">
             <label for="mode-new">New enrollee</label>
             <label for="mode-existing">Existing student</label>
           </div>
         </div>
 
-        <form id="enroll-form" novalidate>
+        <form id="enroll-form" method="post" novalidate>
           <h3 class="first">Semester Term</h3>
           <div class="grid">
             <label
@@ -400,6 +400,6 @@
       </div>
     </dialog>
 
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" popover="manual"></div>
   </body>
 </html>

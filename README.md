@@ -85,15 +85,31 @@ ADMIN_PASSWORD=admin123
 PORT=3000
 ```
 
-### 4. Seed the Database (Optional but Recommended)
+### 4. Create the Admin Account
 
-Populate the database with realistic programs, semesters, courses, blocks, and sample students:
+Creates the login from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`:
+
+```bash
+node --env-file=.env scripts/create-admin.js
+```
+
+### 5. Seed the Database (Optional but Recommended)
+
+> **Warning:** both seed scripts delete existing students, enrollments, sections and semesters.
+
+On a new database, load a small sample set. This one also replaces all courses and programs:
+
+```bash
+node --env-file=.env scripts/seed-sample-data.js
+```
+
+If the full BSCS/BSIT course catalog is already in the database, use this larger set instead:
 
 ```bash
 node --env-file=.env scripts/populate-data.js
 ```
 
-### 5. Start the Application
+### 6. Start the Application
 
 ```bash
 npm start
@@ -101,7 +117,7 @@ npm start
 
 The application will be running at: **`http://localhost:3000`**
 
-### 6. Default Login Credentials
+### 7. Default Login Credentials
 
 - **Email:** `admin@school.edu`
 - **Password:** `admin123`
@@ -129,6 +145,13 @@ All API routes return JSON and appropriate HTTP status codes (`200`, `201`, `400
 | **POST**   | `/api/enrollments`     | Enroll new or existing student        | —                                                          |
 | **PUT**    | `/api/enrollments/:id` | Edit enrollment year level or program | —                                                          |
 | **DELETE** | `/api/enrollments/:id` | Remove enrollment & release seats     | —                                                          |
+| **GET**    | `/api/course-records`  | List passed / failed course records   | `student`, `course`, `semester`, `status`, `page`, `limit` |
+| **POST**   | `/api/course-records`  | Record a course result for a student  | —                                                          |
+| **PUT**    | `/api/course-records/:id` | Change a record's status or grade  | —                                                          |
+| **DELETE** | `/api/course-records/:id` | Delete a course record             | —                                                          |
+| **GET**    | `/api/course-enrollments` | List courses students are taking   | `student`, `enrollment`, `semester`, `course`, `block`     |
+| **POST**   | `/api/course-enrollments` | Add a course to an enrollment      | —                                                          |
+| **DELETE** | `/api/course-enrollments/:id` | Drop a course & release its seat | —                                                        |
 | **GET**    | `/api/semesters`       | List academic terms and offerings     | `semester_term`, `page`, `limit`                           |
 | **GET**    | `/api/programs`        | List degree programs and curricula    | `page`, `limit`                                            |
 | **GET**    | `/api/blocks`          | List sections & course schedules      | `semester`, `program`, `year_level`                        |

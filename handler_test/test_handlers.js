@@ -9,7 +9,6 @@ import Student    from "../models/student_model.js"
 import Block      from "../models/block_model.js"
 import Enrollment from "../models/enrollment_model.js"
 import CourseEnrollment from "../models/course_enrollment_model.js"
-import Counter    from "../models/studentID_generator.js"
  
 // handlers
 import { createEmployee }   from "../handlers/employee_handler.js"
@@ -31,7 +30,6 @@ const created = {
     employees: [], courses: [], programs: [], semesters: [],
     students: [], blocks: [], enrollments: []
 }
-let studentsCreated = 0
  
 function mockRes() {
     const res = {
@@ -144,7 +142,6 @@ async function runTests() {
             address: { street: "12 Rizal St", barangay: "Poblacion", city: "Talavera", province: "Nueva Ecija" }
         },
         Student, "students")
-    if (student) studentsCreated++
  
     if (student) {
         const idText = String(student._id)
@@ -222,13 +219,6 @@ async function cleanup() {
     ])
     const total = results.reduce((sum, r) => sum + r.deletedCount, 0)
     console.log(`  Removed ${total} test documents`)
- 
-    // The student test consumed id numbers from the counter; give them back
-    if (studentsCreated > 0) {
-        const year = new Date().getFullYear()
-        await Counter.findByIdAndUpdate(`student-${year}`, { $inc: { seq: -studentsCreated } })
-        console.log(`  Restored the student id counter (${studentsCreated} number(s))`)
-    }
 }
  
 // ---------- main ----------

@@ -37,7 +37,7 @@ export function renderProgramMajor(programId, select) {
     ? majors
         .map(
           (major) =>
-            `<option value="${escapeHtml(major)}">${escapeHtml(major)}</option>`,
+            `<option value="${escapeHtml(major)}"${major === program.major ? " selected" : ""}>${escapeHtml(major)}</option>`,
         )
         .join("")
     : '<option value="">No major listed</option>';
@@ -71,9 +71,8 @@ export function getBlockYearLevel(block) {
   if (block?.year_level) return Number(block.year_level);
   const s = String(block?.section_name || block || "");
   const m =
-    s.match(/(\d+)(?:st|nd|rd|th)?[-_ ]*(?:year|yr)?[-_ ]*[A-Za-z]/i) ||
-    s.match(/[-_ ]?([1-4])[A-Za-z]/i) ||
-    s.match(/([1-4])/);
+    s.match(/(?<!\d)([1-4])(?:st|nd|rd|th)?[-_ ]*(?:year|yr)?[-_ ]*[A-Za-z]/i) ||
+    s.match(/(?<!\d)([1-4])(?!\d)/);
   return m ? Number(m[1]) : null;
 }
 
@@ -162,29 +161,31 @@ export function renderBlocks(container = null) {
       select.value = prevValue;
     } else {
       select.value = "";
-      if (
-        enrollmentState.selectedBlock &&
-        String(enrollmentState.selectedBlock._id) === String(prevValue)
-      ) {
-        enrollmentState.selectedBlock = null;
-      }
     }
   });
 
   renderBlockCourses();
 }
 
-// Store the block selected for the current enrollment.
-export function selectBlock(event) {
-  enrollmentState.selectedBlock =
-    enrollmentState.blocks.find(
-      (block) => String(block._id) === String(event.target.value),
-    ) || null;
-  renderBlockCourses();
+// Why the student can't take a course, or "" if they can. Mirrors helper/eligibility_helper.js.
+function getIneligibleReason(course) {
+  const passed = document.querySelector("#mode-new")?.checked
+    ? new Set()
+    : enrollmentState.passedCourses;
+  if (passed.has(String(course._id))) return "Already passed";
+  const missing = (course.prerequisites || []).some(
+    (prerequisite) => !passed.has(String(prerequisite._id || prerequisite)),
+  );
+  return missing ? "Missing prerequisite" : "";
 }
 
-// Show selected block courses and their prerequisite names.
+// Show the courses, with prerequisite names, of the section selected in the visible tab.
 export function renderBlockCourses() {
+  const activePart = document.querySelector("#mode-new")?.checked ? "#new-part" : "#existing-part";
+  const blockId = document.querySelector(`${activePart} [data-sections]`)?.value;
+  enrollmentState.selectedBlock =
+    enrollmentState.blocks.find((block) => String(block._id) === blockId) || null;
+
   const courses = enrollmentState.selectedBlock?.courses || [];
   const offerings = enrollmentState.selectedSemester?.offerings || [];
   const offeringByCourse = new Map(
@@ -211,6 +212,9 @@ export function renderBlockCourses() {
           if (!offering || !offering.course_active) {
             isUnavailable = true;
             seatText = " · Closed";
+          } else if (getIneligibleReason(course)) {
+            isUnavailable = true;
+            seatText = ` · ${getIneligibleReason(course)}`;
           } else if (available === 0) {
             isUnavailable = true;
             seatText = ` · Full (0/${capacity} seats)`;
@@ -262,8 +266,18 @@ export function renderExtraCourseOptions() {
       );
       if (!course) return null;
       const available = Math.max((offering.capacity || 0) - (offering.enrolled || 0), 0);
-      const label = `${course.code} · ${course.name} (${available}/${offering.capacity} seats)`;
-      return { id: courseId, label, available };
+      const taught = enrollmentState.blocks.some(
+        (block) =>
+          String(block.semester?._id || block.semester) === String(enrollmentState.selectedSemester._id) &&
+          block.courses.some((entry) => String(entry.course?._id || entry.course) === courseId),
+      );
+      const reason = getIneligibleReason(course) || (taught ? "" : "No section teaches it");
+      const note = reason || `${available}/${offering.capacity} seats`;
+      return {
+        id: courseId,
+        label: `${course.code} · ${course.name} (${note})`,
+        disabled: available === 0 || Boolean(reason),
+      };
     })
     .filter(Boolean);
 
@@ -272,7 +286,7 @@ export function renderExtraCourseOptions() {
     extras
       .map(
         (extra) =>
-          `<option value="${escapeHtml(extra.id)}" ${extra.available === 0 ? "disabled" : ""}>${escapeHtml(extra.label)}</option>`,
+          `<option value="${escapeHtml(extra.id)}" ${extra.disabled ? "disabled" : ""}>${escapeHtml(extra.label)}</option>`,
       )
       .join("");
 }

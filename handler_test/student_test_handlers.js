@@ -4,7 +4,6 @@ import { connectToMongoDB, disconnectFromMongoDB } from "../DB.js"
 import Student    from "../models/student_model.js"
 import Enrollment from "../models/enrollment_model.js"
 import Block      from "../models/block_model.js"
-import Counter    from "../models/studentID_generator.js"
  
 import {
     createStudent, getStudents, getStudent, updateStudent, deleteStudent
@@ -16,7 +15,6 @@ const PAUSE_SECONDS = 10
 // ---------- tiny test helpers ----------
 let passed = 0
 let failed = 0
-let createAttempts = 0           // every createStudent call uses up a counter number
 const leftovers = { students: [], enrollments: [], blocks: [] }
  
 function mockRes() {
@@ -57,7 +55,6 @@ async function runTests() {
     // ===== CREATE =====
     console.log("\n== CREATE ==")
  
-    createAttempts++
     const created = await call(createStudent, { body: {
         first_name: "Juan", middle_name: "Santos", last_name: "TEST-Dela Cruz",
         sex: "Male", birth_date: "2005-04-12",
@@ -76,11 +73,9 @@ async function runTests() {
     check(/^\d{10}$/.test(String(id)) && String(id).startsWith(String(new Date().getFullYear())),
         "Student id has format YYYY + 6 digits", `got ${id}`)
  
-    createAttempts++
     expectStatus("Create without first_name -> 400",
         await call(createStudent, { body: { last_name: "TEST-NoFirstName" } }), 400)
  
-    createAttempts++
     expectStatus("Create with invalid sex -> 400",
         await call(createStudent, { body: { first_name: "X", last_name: "TEST-BadSex", sex: "Other" } }), 400)
  
@@ -193,13 +188,6 @@ async function cleanup() {
     ])
     const total = results.reduce((sum, r) => sum + r.deletedCount, 0)
     console.log(`  Removed ${total} leftover test document(s)`)
- 
-    // Every createStudent call used up a student number; give them back
-    if (createAttempts > 0) {
-        const year = new Date().getFullYear()
-        await Counter.findByIdAndUpdate(`student-${year}`, { $inc: { seq: -createAttempts } })
-        console.log(`  Restored the student id counter (${createAttempts} number(s))`)
-    }
 }
  
 // ---------- main ----------

@@ -2,13 +2,22 @@ import mongoose from "mongoose";
 import Block from "../models/block_model.js";
 import Semester from "../models/semester_model.js";
 import Course from "../models/course_model.js";
+import Program from "../models/program_model.js";
 import Employee from "../models/employee_model.js";
 import Student from "../models/student_model.js";
 import Enrollment from "../models/enrollment_model.js";
 import CourseEnrollment from "../models/course_enrollment_model.js";
 import { getBlockYearLevel } from "../helper/year_helper.js";
-import { isId } from "../utils/validate.js";
+import { isId, intBetween } from "../utils/validate.js";
 import { parsePage } from "../utils/pagination.js";
+
+// Check the instructors of a block's courses. Returns an error message, or null when valid.
+async function checkInstructors(courses) {
+    const ids = [...new Set(courses.filter(entry => entry.employee).map(entry => String(entry.employee)))]
+    if (ids.some(employeeId => !isId(employeeId))) return "Each instructor needs a valid employee id"
+    if (await Employee.countDocuments({ _id: { $in: ids } }) !== ids.length) return "One or more instructors do not exist"
+    return null
+}
 
 //POST
 export async function createBlock(req, res, next) {
@@ -16,6 +25,34 @@ export async function createBlock(req, res, next) {
         const year_level = req.body.year_level !== undefined
             ? Number(req.body.year_level)
             : getBlockYearLevel(req.body.section_name)
+        if (req.body.year_level !== undefined && !intBetween(year_level, 1, 4)) {
+            return res.status(400).json({error: "year_level must be between 1 and 4"})
+        }
+
+        if (!isId(req.body.semester)) return res.status(400).json({error: "Invalid semester id"})
+        const semester = await Semester.findById(req.body.semester)
+        if (!semester) return res.status(400).json({error: "Semester does not exist"})
+
+        if (req.body.program !== undefined) {
+            if (!isId(req.body.program)) return res.status(400).json({error: "Invalid program id"})
+            if (!await Program.exists({ _id: req.body.program })) {
+                return res.status(400).json({error: "Program does not exist"})
+            }
+        }
+
+        const courses = req.body.courses ?? []
+        if (!Array.isArray(courses)) return res.status(400).json({error: "courses must be an array"})
+        const courseIds = courses.map(entry => String(entry?.course))
+        if (new Set(courseIds).size !== courseIds.length) {
+            return res.status(400).json({error: "A course can only appear once in a block"})
+        }
+        const offered = new Set(semester.offerings.map(o => String(o.course)))
+        if (courseIds.some(courseId => !offered.has(courseId))) {
+            return res.status(400).json({error: "Every course in a block must be offered in its semester"})
+        }
+
+        const instructorError = await checkInstructors(courses)
+        if (instructorError) return res.status(400).json({error: instructorError})
 
         const newBlock = new Block({
             semester:       req.body.semester,
@@ -23,8 +60,8 @@ export async function createBlock(req, res, next) {
             major:          req.body.major,
             year_level:     year_level || undefined,
             section_name:   req.body.section_name,
-            courses:        req.body.courses,
-            students:       req.body.students
+            courses
+            // students are added by enrolling them (see createEnrollment)
         })
         const saved = await newBlock.save()
         res.status(201).json(saved)
@@ -75,7 +112,7 @@ export async function getBlocks(req, res, next) {
 
         const [blocks, total] = await Promise.all([
             Block.find(filter)
-                .sort({section_name: 1})
+                .sort({section_name: 1, _id: 1})
                 .skip((page - 1) * limit)
                 .limit(limit),
             Block.countDocuments(filter)
@@ -177,20 +214,12 @@ export async function updateBlock(req, res, next) {
                 return res.status(400).json({error: "A course can only appear once in a block"})
             }
  
-            const employeeIds = [...new Set(
-                req.body.courses.filter(entry => entry.employee).map(entry => String(entry.employee))
-            )]
-            if (employeeIds.some(employeeId => !isId(employeeId))) {
-                return res.status(400).json({error: "Each instructor needs a valid employee id"})
-            }
- 
+            const instructorError = await checkInstructors(req.body.courses)
+            if (instructorError) return res.status(400).json({error: instructorError})
+
             if (await Course.countDocuments({ _id: { $in: courseIds } }) !== courseIds.length) {
                 return res.status(400).json({error: "One or more courses do not exist"})
             }
-            if (await Employee.countDocuments({ _id: { $in: employeeIds } }) !== employeeIds.length) {
-                return res.status(400).json({error: "One or more instructors do not exist"})
-            }
- 
             // A course that students already took through this block can't be removed from it
             const removed = block.courses.map(c => String(c.course)).filter(c => !courseIds.includes(c))
             if (removed.length && await CourseEnrollment.exists({ block: id, course: { $in: removed } })) {

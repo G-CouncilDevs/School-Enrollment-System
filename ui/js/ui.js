@@ -14,10 +14,12 @@ export function showToast(message, isError = false, duration = 5000) {
   if (!toast) return;
   toast.textContent = message;
   toast.classList.toggle("error", isError);
-  toast.hidden = false;
+  // As a popover the toast shows above open dialogs; reopening puts it back on top.
+  toast.hidePopover();
+  toast.showPopover();
   window.clearTimeout(showToast.timeout);
   showToast.timeout = window.setTimeout(() => {
-    toast.hidden = true;
+    toast.hidePopover();
   }, duration);
 }
 

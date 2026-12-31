@@ -6,8 +6,6 @@
   <title>Dashboard · Student Enrollment System</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <!-- demo.js only switches on when you open the page as a file or add ?demo (see the top of demo.js) -->
-  <script src="demo.js" defer></script>
   <script type="module" src="script.js"></script>
 </head>
 <body data-page="dashboard">
@@ -126,7 +124,7 @@
   <dialog class="modal" id="course-dialog">
     <div class="modal-box">
       <h2 id="course-dialog-title">Add Course</h2>
-      <form id="course-form" novalidate>
+      <form id="course-form">
         <label>Course code
           <input type="text" name="code" placeholder="e.g. CS101" required maxlength="20">
           <span class="field-error" data-error-for="code"></span>
@@ -198,7 +196,7 @@
   <dialog class="modal wide" id="student-dialog">
     <div class="modal-box">
       <h2 id="student-dialog-title">Edit Student</h2>
-      <form id="student-form" novalidate>
+      <form id="student-form">
         <div class="grid">
           <label>Student ID <input type="text" name="student_id" disabled></label>
           <label>First name <input type="text" name="first_name" required maxlength="60">
@@ -222,6 +220,15 @@
             <label>Province <input type="text" name="province" maxlength="60"></label>
           </div>
         </div>
+
+        <fieldset class="checklist">
+          <legend>Course records</legend>
+          <ul class="students" id="record-list"></ul>
+          <div class="row">
+            <select id="record-course" aria-label="Course the student has passed"></select>
+            <button type="button" class="btn light small" id="record-add">Mark as passed</button>
+          </div>
+        </fieldset>
 
         <div class="modal-buttons spread">
           <button type="button" class="btn light danger-text" id="student-delete-btn">Delete student</button>
@@ -248,7 +255,7 @@
   </dialog>
 
   <!-- Success and error messages pop up here -->
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual"></div>
 
 </body>
 </html>

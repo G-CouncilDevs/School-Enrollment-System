@@ -1,4 +1,4 @@
-import { requestJson } from "./api.js";
+import { fetchAll, requestJson } from "./api.js";
 import {
   createOrUpdateCourse,
   deleteSelectedCourse,
@@ -11,6 +11,8 @@ import {
 } from "./courses.js";
 import { state } from "./state.js";
 import {
+  addPassedCourse,
+  deleteCourseRecord,
   deleteSelectedStudent,
   loadStudents,
   openStudentDialog,
@@ -25,8 +27,7 @@ import {
 } from "./ui.js";
 
 async function loadPrograms() {
-  const response = await requestJson("/programs?page=1&limit=100");
-  state.programs = response.programs || [];
+  state.programs = await fetchAll("/programs", "programs");
   renderPrograms();
 }
 
@@ -83,19 +84,17 @@ function updateDashboardSemester() {
 }
 
 async function loadEnrollmentData() {
-  const [enrollments, blocks, semesters, allStudents, allCourses] = await Promise.all([
-    requestJson("/enrollments?page=1&limit=100"),
-    requestJson("/blocks?page=1&limit=100"),
-    requestJson("/semesters?page=1&limit=100"),
+  const [enrollments, semesters, allStudents, allCourses] = await Promise.all([
+    fetchAll("/enrollments", "enrollments"),
+    fetchAll("/semesters", "semesters"),
     requestJson("/students?page=1&limit=1"),
     fetchAllCourses().catch((err) => {
       console.error("Failed to load all courses:", err);
       return [];
     }),
   ]);
-  state.enrollments = enrollments?.enrollments || enrollments || [];
-  state.blocks = blocks?.blocks || blocks || [];
-  state.semesters = semesters?.semesters || semesters || [];
+  state.enrollments = enrollments;
+  state.semesters = semesters;
   if (Array.isArray(allCourses)) {
     state.allCourses = allCourses;
   }
@@ -158,6 +157,12 @@ function bindDashboardEvents(loadData) {
   });
   document.querySelector("#student-delete-btn")?.addEventListener("click", () => {
     if (state.selectedStudent) deleteSelectedStudent(state.selectedStudent, loadData);
+  });
+
+  document.querySelector("#record-add")?.addEventListener("click", addPassedCourse);
+  document.querySelector("#record-list")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-record-delete]");
+    if (button) deleteCourseRecord(button.dataset.recordDelete);
   });
 
   document.querySelectorAll("[data-close]").forEach((button) => {

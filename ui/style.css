@@ -191,9 +191,9 @@ td:last-child { white-space: nowrap; }
 /* ---------- Toast (success / error popup) ---------- */
 .toast {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 50;
+  inset: auto 24px 24px auto;
+  margin: 0;
+  border: 0;
   max-width: min(420px, calc(100% - 32px));
   padding: 14px 18px;
   font-weight: 500;

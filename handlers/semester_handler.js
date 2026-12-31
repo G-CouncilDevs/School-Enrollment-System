@@ -10,10 +10,26 @@ import { parsePage } from "../utils/pagination.js";
 //POST
 export async function createSemester(req, res, next) {
     try{
+        const entries = req.body.offerings ?? []
+        if (!Array.isArray(entries)) {
+            return res.status(400).json({error: "offerings must be an array"})
+        }
+        const ids = entries.map(entry => String(entry?.course))
+        if (ids.some(courseId => !isId(courseId))) {
+            return res.status(400).json({error: "Each offering needs a valid course id"})
+        }
+        if (new Set(ids).size !== ids.length) {
+            return res.status(400).json({error: "A course can only be offered once per semester"})
+        }
+        if (await Course.countDocuments({ _id: { $in: ids } }) !== ids.length) {
+            return res.status(400).json({error: "One or more courses do not exist"})
+        }
+
         const newSemester = new Semester({
             semester_term:   req.body.semester_term,
             academic_year:  req.body.academic_year,
-            offerings:  req.body.offerings
+            // "enrolled" is never taken from the client; a new semester starts empty
+            offerings:  entries.map(({ course, capacity, course_active }) => ({ course, capacity, course_active }))
         })
         const saved = await newSemester.save()
         res.status(201).json(saved)

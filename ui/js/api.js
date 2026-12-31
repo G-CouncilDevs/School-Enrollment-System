@@ -9,7 +9,8 @@ export async function requestJson(path, options = {}) {
     ...options,
   });
 
-  if (response.status === 401) {
+  // A 401 from the login form means wrong credentials, not an expired session.
+  if (response.status === 401 && path !== "/auth/login") {
     window.location.href = "/login.html";
     throw new Error("Session expired");
   }
@@ -32,6 +33,18 @@ export async function requestJson(path, options = {}) {
   }
 
   return responseBody;
+}
+
+// Fetch every page of a list endpoint; the API returns at most 100 items per page.
+export async function fetchAll(path, key) {
+  const all = [];
+  const separator = path.includes("?") ? "&" : "?";
+  for (let page = 1; ; page += 1) {
+    const response = await requestJson(`${path}${separator}page=${page}&limit=100`);
+    const list = response[key] || [];
+    all.push(...list);
+    if (list.length === 0 || all.length >= response.total) return all;
+  }
 }
 
 export function postJson(path, payload) {

@@ -7,6 +7,7 @@ import Student from "../models/student_model.js";
 import Employee from "../models/employee_model.js";
 import Enrollment from "../models/enrollment_model.js";
 import CourseEnrollment from "../models/course_enrollment_model.js";
+import CourseRecord from "../models/course_record_model.js";
 import Counter from "../models/studentID_generator.js";
 
 await connectToMongoDB();
@@ -14,21 +15,17 @@ await connectToMongoDB();
 try {
   console.log("Seeding sample data for testing...");
 
-  // 1. Find or create employee approver
-  let employee = await Employee.findOne();
+  // 1. Find employee approver
+  const employee = await Employee.findOne();
   if (!employee) {
-    employee = await Employee.create({
-      first_name: "Admin",
-      last_name: "User",
-      email: "admin@school.edu",
-    });
-    console.log("Created fallback employee:", employee.email);
+    throw new Error("No employee found in database! Run scripts/create-admin.js first.");
   }
 
   // 2. Clean up previous test seed (idempotent seed)
   await Promise.all([
     Enrollment.deleteMany({}),
     CourseEnrollment.deleteMany({}),
+    CourseRecord.deleteMany({}), // student IDs are reused, so old records would carry over
     Block.deleteMany({}),
     Semester.deleteMany({}),
     Program.deleteMany({}),

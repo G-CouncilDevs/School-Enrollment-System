@@ -8,14 +8,39 @@ import CourseRecord from "../models/course_record_model.js";
 import { isId } from "../utils/validate.js";
 import { parsePage } from "../utils/pagination.js";
 
+// Check a prerequisite list: every course must exist, and none may lead back to
+// courseId, since courses that require each other could never be taken.
+// Returns { ids } or { error }.
+async function checkPrerequisites(list, courseId = null) {
+    if (!Array.isArray(list)) return { error: "Pre-requisites must be an array of course ID" }
+
+    const ids = [...new Set(list.map(String))]
+    if (ids.some(id => !isId(id)) || await Course.countDocuments({ _id: { $in: ids } }) !== ids.length) {
+        return { error: "One or more prerequisites do not exist" }
+    }
+
+    const seen = new Set()
+    let current = courseId ? ids : []
+    while (current.length > 0) {
+        if (current.includes(courseId)) return { error: "These prerequisites would make the course require itself" }
+        current.forEach(id => seen.add(id))
+        const next = await Course.distinct("prerequisites", { _id: { $in: current } })
+        current = next.map(String).filter(id => !seen.has(id))
+    }
+    return { ids }
+}
+
 //POST
 export async function createCourse(req, res, next) {
     try{
+        const { ids, error } = await checkPrerequisites(req.body.prerequisites ?? [])
+        if (error) return res.status(400).json({error})
+
         const newCourse = new Course({
             name:           req.body.name,
             code:           req.body.code,
             units:          req.body.units,
-            prerequisites:  req.body.prerequisites
+            prerequisites:  ids
         })
         const saved = await newCourse.save()
         res.status(201).json(saved)
@@ -110,15 +135,8 @@ export async function updateCourse(req, res, next) {
         }
 
         if (req.body.prerequisites !== undefined){
-            if (!Array.isArray(req.body.prerequisites)) {
-                return res.status(400).json({error: "Pre-requisites must be an array of course ID"})
-            }
-            const ids = [...new Set(req.body.prerequisites.map(String))]
-            const found = await Course.countDocuments({_id: {$in: ids} })
-
-            if (found !== ids.length){
-                    return res.status(400).json({error: "One or more prerequisites do not exist"})
-            }
+            const { ids, error } = await checkPrerequisites(req.body.prerequisites, String(course._id))
+            if (error) return res.status(400).json({error})
             changes.prerequisites = ids
         }
 

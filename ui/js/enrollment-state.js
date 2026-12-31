@@ -6,6 +6,7 @@ export const enrollmentState = {
   courses: [],
   enrollments: [],
   selectedStudent: null,
+  passedCourses: new Set(),
   selectedSemester: null,
   selectedBlock: null,
 };

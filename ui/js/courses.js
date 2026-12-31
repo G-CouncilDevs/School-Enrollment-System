@@ -1,5 +1,5 @@
 // API operations used by the course dashboard.
-import { deleteJson, postJson, putJson, requestJson } from "./api.js";
+import { deleteJson, fetchAll, postJson, putJson, requestJson } from "./api.js";
 
 // Shared dashboard data and pagination settings.
 import { PAGE_SIZE, state } from "./state.js";
@@ -14,18 +14,12 @@ import {
   showToast,
 } from "./ui.js";
 
-// Count students in blocks that include the selected course.
+// Seats taken in the selected semester's offering of a course.
 function getCourseEnrollmentCount(courseId) {
-  const semesterId = state.selectedSemester?._id;
-  return state.blocks.reduce((total, block) => {
-    if (semesterId && String(block.semester?._id || block.semester) !== String(semesterId)) {
-      return total;
-    }
-    const course = block.courses?.some((entry) =>
-      courseEntryMatchesId(entry, courseId),
-    );
-    return course ? total + (block.students?.length || 0) : total;
-  }, 0);
+  const offering = state.selectedSemester?.offerings?.find((entry) =>
+    courseEntryMatchesId(entry, courseId),
+  );
+  return offering?.enrolled ?? 0;
 }
 
 // Check whether a course belongs to the selected program.
@@ -84,19 +78,8 @@ export function renderCourses() {
 }
 
 // Fetch all courses across pages without search or program filters.
-export async function fetchAllCourses() {
-  const all = [];
-  let page = 1;
-  while (true) {
-    const response = await requestJson(`/courses?page=${page}&limit=100`);
-    const list = response.courses || [];
-    all.push(...list);
-    if (!response.total || all.length >= response.total || list.length === 0) {
-      break;
-    }
-    page += 1;
-  }
-  return all;
+export function fetchAllCourses() {
+  return fetchAll("/courses", "courses");
 }
 
 // Load the complete list of courses into shared state.
@@ -130,15 +113,13 @@ export async function openCourseDialog(course = null) {
     try {
       await loadAllCourses();
     } catch (err) {
-      console.error("Failed to load courses for prerequisites:", err);
+      // An incomplete list would drop the prerequisites it can't show when saving.
+      showToast(`Could not load the courses: ${err.message}`, true);
+      return;
     }
   }
 
-  const prereqSource = (state.allCourses && state.allCourses.length)
-    ? state.allCourses
-    : state.courses;
-
-  const candidates = prereqSource
+  const candidates = state.allCourses
     .filter((candidate) => String(candidate._id) !== String(course?._id))
     .sort((a, b) => (a.code || "").localeCompare(b.code || ""));
 
@@ -192,10 +173,10 @@ export async function openCourseRosterDialog(course) {
   try {
     const sem = state.selectedSemester;
     const semParam = sem ? `&semester=${encodeURIComponent(sem._id)}` : "";
-    const response = await requestJson(
-      `/students?course=${encodeURIComponent(course._id)}${semParam}&page=1&limit=100`,
+    const students = await fetchAll(
+      `/students?course=${encodeURIComponent(course._id)}${semParam}`,
+      "students",
     );
-    const students = response.students || [];
 
     const termText = sem ? ` (${sem.semester_term} Term ${sem.academic_year})` : "";
     sub.textContent = `${students.length} student${students.length === 1 ? "" : "s"} enrolled${termText}`;
@@ -239,6 +220,9 @@ export async function openCourseRosterDialog(course) {
   }
 }
 
+// Identifies the newest request, so a slower, older response can't overwrite it.
+let latestCourseRequest = 0;
+
 // Load one page of courses from the API and refresh related dashboard elements.
 export async function loadCourses(handleLoadError) {
   const input = document.querySelector("#course-search");
@@ -254,7 +238,17 @@ export async function loadCourses(handleLoadError) {
   if (programId) params.set("program", programId);
 
   setLoading("#course-rows", "Loading courses…");
+  const requestId = ++latestCourseRequest;
   const response = await requestJson(`/courses?${params}`);
+  if (requestId !== latestCourseRequest) return;
+
+  // The current page can disappear when its last course is deleted.
+  const lastPage = Math.max(Math.ceil((response.total || 0) / PAGE_SIZE), 1);
+  if (state.coursePage > lastPage) {
+    state.coursePage = lastPage;
+    return loadCourses(handleLoadError);
+  }
+
   state.courses = response.courses || [];
   state.courseTotal = response.total || 0;
   renderCourses();
