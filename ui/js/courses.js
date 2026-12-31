@@ -14,18 +14,12 @@ import {
   showToast,
 } from "./ui.js";
 
-// Count students in blocks that include the selected course.
+// Seats taken in the selected semester's offering of a course.
 function getCourseEnrollmentCount(courseId) {
-  const semesterId = state.selectedSemester?._id;
-  return state.blocks.reduce((total, block) => {
-    if (semesterId && String(block.semester?._id || block.semester) !== String(semesterId)) {
-      return total;
-    }
-    const course = block.courses?.some((entry) =>
-      courseEntryMatchesId(entry, courseId),
-    );
-    return course ? total + (block.students?.length || 0) : total;
-  }, 0);
+  const offering = state.selectedSemester?.offerings?.find((entry) =>
+    courseEntryMatchesId(entry, courseId),
+  );
+  return offering?.enrolled ?? 0;
 }
 
 // Check whether a course belongs to the selected program.
