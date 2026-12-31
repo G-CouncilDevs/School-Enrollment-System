@@ -126,6 +126,7 @@ function resetEnrollmentForm() {
   document.querySelectorAll("[data-majors]").forEach((select) => renderProgramMajor("", select));
   clearFieldErrors(document.querySelector("#enroll-form"));
   enrollmentState.selectedStudent = null;
+  enrollmentState.passedCourses = new Set();
   renderBlocks();
 }
 
@@ -182,28 +183,31 @@ async function fillSelectedStudent(student) {
     if (field) field.value = value || "";
   }
 
-  // Pre-fill program and standing year from previous enrollment if available
+  // Pre-fill program and standing year from the previous enrollment, and load the
+  // passed courses that decide which courses the student may take.
+  let latest = null;
+  let passed = [];
   try {
-    const response = await requestJson(
-      `/enrollments?student=${encodeURIComponent(student._id)}&page=1&limit=1`,
-    );
-    const latest = response.enrollments?.[0];
-    if (latest) {
-      const programSelect = existingPart.querySelector('[name="program"]');
-      const yearSelect = existingPart.querySelector('[name="standing_year"]');
-      const majorSelect = existingPart.querySelector('[name="major"]');
-      const programId = String(latest.program?._id || latest.program || "");
-      if (programSelect && programId) {
-        programSelect.value = programId;
-        if (majorSelect) renderProgramMajor(programId, majorSelect);
-      }
-      if (yearSelect && latest.standing_year) {
-        yearSelect.value = String(latest.standing_year);
-      }
-    }
-  } catch {
-    // Non-fatal if student has no prior enrollments
+    const [response, records] = await Promise.all([
+      requestJson(`/enrollments?student=${encodeURIComponent(student._id)}&page=1&limit=1`),
+      fetchAll(
+        `/course-records?student=${encodeURIComponent(student._id)}&status=passed`,
+        "records",
+      ),
+    ]);
+    latest = response.enrollments?.[0];
+    passed = records;
+  } catch (error) {
+    showToast(error.message, true);
   }
+  // Another student was picked, or the form was cleared, while this was loading.
+  if (enrollmentState.selectedStudent !== student) return;
+
+  enrollmentState.passedCourses = new Set(passed.map((record) => String(record.course)));
+  const programId = String(latest?.program?._id || latest?.program || "");
+  existingPart.querySelector('[name="program"]').value = programId;
+  existingPart.querySelector('[name="standing_year"]').value = String(latest?.standing_year || "");
+  renderProgramMajor(programId, existingPart.querySelector('[name="major"]'));
 
   renderBlocks(existingPart);
 

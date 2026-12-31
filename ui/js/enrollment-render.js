@@ -167,6 +167,18 @@ export function renderBlocks(container = null) {
   renderBlockCourses();
 }
 
+// Why the student can't take a course, or "" if they can. Mirrors helper/eligibility_helper.js.
+function getIneligibleReason(course) {
+  const passed = document.querySelector("#mode-new")?.checked
+    ? new Set()
+    : enrollmentState.passedCourses;
+  if (passed.has(String(course._id))) return "Already passed";
+  const missing = (course.prerequisites || []).some(
+    (prerequisite) => !passed.has(String(prerequisite._id || prerequisite)),
+  );
+  return missing ? "Missing prerequisite" : "";
+}
+
 // Show the courses, with prerequisite names, of the section selected in the visible tab.
 export function renderBlockCourses() {
   const activePart = document.querySelector("#mode-new")?.checked ? "#new-part" : "#existing-part";
@@ -200,6 +212,9 @@ export function renderBlockCourses() {
           if (!offering || !offering.course_active) {
             isUnavailable = true;
             seatText = " · Closed";
+          } else if (getIneligibleReason(course)) {
+            isUnavailable = true;
+            seatText = ` · ${getIneligibleReason(course)}`;
           } else if (available === 0) {
             isUnavailable = true;
             seatText = ` · Full (0/${capacity} seats)`;
@@ -251,8 +266,13 @@ export function renderExtraCourseOptions() {
       );
       if (!course) return null;
       const available = Math.max((offering.capacity || 0) - (offering.enrolled || 0), 0);
-      const label = `${course.code} · ${course.name} (${available}/${offering.capacity} seats)`;
-      return { id: courseId, label, available };
+      const reason = getIneligibleReason(course);
+      const note = reason || `${available}/${offering.capacity} seats`;
+      return {
+        id: courseId,
+        label: `${course.code} · ${course.name} (${note})`,
+        disabled: available === 0 || Boolean(reason),
+      };
     })
     .filter(Boolean);
 
@@ -261,7 +281,7 @@ export function renderExtraCourseOptions() {
     extras
       .map(
         (extra) =>
-          `<option value="${escapeHtml(extra.id)}" ${extra.available === 0 ? "disabled" : ""}>${escapeHtml(extra.label)}</option>`,
+          `<option value="${escapeHtml(extra.id)}" ${extra.disabled ? "disabled" : ""}>${escapeHtml(extra.label)}</option>`,
       )
       .join("");
 }
