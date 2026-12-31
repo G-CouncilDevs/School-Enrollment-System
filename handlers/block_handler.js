@@ -75,7 +75,7 @@ export async function getBlocks(req, res, next) {
 
         const [blocks, total] = await Promise.all([
             Block.find(filter)
-                .sort({section_name: 1})
+                .sort({section_name: 1, _id: 1})
                 .skip((page - 1) * limit)
                 .limit(limit),
             Block.countDocuments(filter)

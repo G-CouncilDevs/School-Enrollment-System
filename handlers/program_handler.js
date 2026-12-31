@@ -33,7 +33,7 @@ export async function getPrograms(req, res, next) {
         const [programs, total] = await Promise.all([
             Program.find(filter)
                 .populate({ path: "courses.course", select: "code name units" })
-                .sort({name: 1})
+                .sort({name: 1, _id: 1})
                 .skip((page - 1) * limit)
                 .limit(limit),
             Program.countDocuments(filter)

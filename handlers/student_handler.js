@@ -122,7 +122,7 @@ export async function getStudents(req, res, next) {
 
         const [students, total] = await Promise.all([
             Student.find(filter)
-                .sort({last_name: 1, first_name: 1})
+                .sort({last_name: 1, first_name: 1, _id: 1})
                 .skip((page - 1) * limit)
                 .limit(limit),
             Student.countDocuments(filter)
