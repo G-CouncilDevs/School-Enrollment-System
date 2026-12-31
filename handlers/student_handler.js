@@ -89,21 +89,16 @@ export async function getStudents(req, res, next) {
                 { first_name: expression },
                 { last_name: expression },
                 { middle_name: expression },
-                {
+                // Full names, as typed with or without the middle name
+                ...[["$first_name", "$last_name"], ["$first_name", "$middle_name", "$last_name"]].map(names => ({
                     $expr: {
                         $regexMatch: {
-                            input: {
-                                $concat: [
-                                    { $ifNull: ["$first_name", ""] },
-                                    " ",
-                                    { $ifNull: ["$last_name", ""] }
-                                ]
-                            },
+                            input: { $concat: names.flatMap((name, i) => [i ? " " : "", { $ifNull: [name, ""] }]) },
                             regex: safe,
                             options: "i"
                         }
                     }
-                }
+                }))
             ]
 
             const studentId = Number(search)
