@@ -103,7 +103,7 @@ export async function updateStudent(event, loadData) {
     first_name: payload.first_name,
     middle_name: payload.middle_name,
     last_name: payload.last_name,
-    sex: payload.sex,
+    sex: payload.sex || null, // optional; null clears it, "" is not a valid value
     birth_date: payload.birth_date,
     address: {
       street: payload.street,
@@ -127,6 +127,7 @@ export async function deleteSelectedStudent(student, loadData) {
   if (!window.confirm(`Delete ${student.first_name} ${student.last_name}?`)) return;
   try {
     await deleteJson(`/students/${student._id}`);
+    document.querySelector("#student-dialog")?.close();
     showToast("Student deleted.");
     await loadData();
   } catch (error) {
