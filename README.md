@@ -129,6 +129,9 @@ All API routes return JSON and appropriate HTTP status codes (`200`, `201`, `400
 | **POST**   | `/api/enrollments`     | Enroll new or existing student        | —                                                          |
 | **PUT**    | `/api/enrollments/:id` | Edit enrollment year level or program | —                                                          |
 | **DELETE** | `/api/enrollments/:id` | Remove enrollment & release seats     | —                                                          |
+| **GET**    | `/api/course-enrollments` | List courses students are taking   | `student`, `enrollment`, `semester`, `course`, `block`     |
+| **POST**   | `/api/course-enrollments` | Add a course to an enrollment      | —                                                          |
+| **DELETE** | `/api/course-enrollments/:id` | Drop a course & release its seat | —                                                        |
 | **GET**    | `/api/semesters`       | List academic terms and offerings     | `semester_term`, `page`, `limit`                           |
 | **GET**    | `/api/programs`        | List degree programs and curricula    | `page`, `limit`                                            |
 | **GET**    | `/api/blocks`          | List sections & course schedules      | `semester`, `program`, `year_level`                        |

@@ -8,6 +8,7 @@ import employeeRoutes from "./routes/employee_routes.js";
 import programRoutes from "./routes/program_routes.js";
 import semesterRoutes from "./routes/semester_routes.js";
 import blockRoutes from "./routes/block_routes.js";
+import courseEnrollmentRoutes from "./routes/course_enrollment_routes.js";
 import authRoutes from "./routes/auth_routes.js";
 import { requireAuth } from "./middleware/auth_middleware.js";
 import { errorHandler } from "./middleware/error_middleware.js";
@@ -52,6 +53,7 @@ app.use("/api/employees", employeeRoutes);
 app.use("/api/programs", programRoutes);
 app.use("/api/semesters", semesterRoutes);
 app.use("/api/blocks", blockRoutes);
+app.use("/api/course-enrollments", courseEnrollmentRoutes);
 
 app.use(errorHandler);
 

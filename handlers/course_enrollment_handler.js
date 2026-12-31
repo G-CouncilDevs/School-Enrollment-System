@@ -145,7 +145,14 @@ export async function addCourse(req, res, next) {
         // Claim a seat and create the record in one transaction
                 // Claim a seat and create the record in one transaction
         let created = null
+        let enrollmentExists = true
         await session.withTransaction(async () => {
+            // Writing to the enrollment makes this conflict with a simultaneous removal,
+            // so a seat can't be claimed for an enrollment that is gone
+            const touched = await Enrollment.updateOne({ _id: enrollmentId }, { $inc: { __v: 1 } }, { session })
+            enrollmentExists = touched.matchedCount === 1
+            if (!enrollmentExists) return
+
             const source = String(block._id) === String(enrollment.block) ? "block" : "prerequisite"
             created = await claimSeat({
                 enrollment,
@@ -157,6 +164,7 @@ export async function addCourse(req, res, next) {
             })
         })
 
+        if (!enrollmentExists) return res.status(404).json({error: "Enrollment not found"})
         if (!created) return res.status(409).json({error: "No open seat for this course"})
         res.status(201).json(created)
     }
