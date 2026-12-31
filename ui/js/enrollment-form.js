@@ -129,6 +129,9 @@ function resetEnrollmentForm() {
   renderBlocks();
 }
 
+// Identifies the newest request, so a slower, older response can't overwrite it.
+let latestEnrollmentRequest = 0;
+
 // Load enrollments for the currently selected semester.
 export async function loadEnrollments() {
   const semester = enrollmentState.selectedSemester;
@@ -137,6 +140,7 @@ export async function loadEnrollments() {
   const searchInput = document.querySelector("#enrollment-search");
   if (searchInput) searchInput.value = "";
 
+  const requestId = ++latestEnrollmentRequest;
   if (!semester) {
     enrollmentState.enrollments = [];
     renderEnrollments();
@@ -147,6 +151,7 @@ export async function loadEnrollments() {
     `/enrollments?semester=${encodeURIComponent(semester._id)}`,
     "enrollments",
   );
+  if (requestId !== latestEnrollmentRequest) return;
   enrollmentState.enrollments = enrollments;
   renderEnrollments();
 }
@@ -206,9 +211,12 @@ async function fillSelectedStudent(student) {
   if (results) results.hidden = true;
 }
 
+let latestStudentSearch = 0;
+
 // Search students through the API and display matching results.
 async function searchStudents(event) {
   const search = event.target.value.trim();
+  const requestId = ++latestStudentSearch;
   if (!search) {
     enrollmentState.students = [];
     const results = document.querySelector("#find-results");
@@ -219,6 +227,7 @@ async function searchStudents(event) {
   const response = await requestJson(
     `/students?search=${encodeURIComponent(search)}&page=1&limit=10`,
   );
+  if (requestId !== latestStudentSearch) return;
   enrollmentState.students = response.students || [];
   renderStudentResults(enrollmentState.students);
 }

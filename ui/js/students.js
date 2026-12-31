@@ -78,7 +78,9 @@ export async function loadStudents(handleLoadError) {
   if (semesterId) params.set("semester", semesterId);
 
   setLoading("#student-list", "Loading students…");
+  const requestId = ++latestStudentRequest;
   const response = await requestJson(`/students?${params}`);
+  if (requestId !== latestStudentRequest) return;
   state.students = response.students || [];
   state.studentTotal = response.total || 0;
   renderStudents();

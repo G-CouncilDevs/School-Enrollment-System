@@ -222,6 +222,9 @@ export async function openCourseRosterDialog(course) {
   }
 }
 
+// Identifies the newest request, so a slower, older response can't overwrite it.
+let latestCourseRequest = 0;
+
 // Load one page of courses from the API and refresh related dashboard elements.
 export async function loadCourses(handleLoadError) {
   const input = document.querySelector("#course-search");
@@ -237,7 +240,17 @@ export async function loadCourses(handleLoadError) {
   if (programId) params.set("program", programId);
 
   setLoading("#course-rows", "Loading courses…");
+  const requestId = ++latestCourseRequest;
   const response = await requestJson(`/courses?${params}`);
+  if (requestId !== latestCourseRequest) return;
+
+  // The current page can disappear when its last course is deleted.
+  const lastPage = Math.max(Math.ceil((response.total || 0) / PAGE_SIZE), 1);
+  if (state.coursePage > lastPage) {
+    state.coursePage = lastPage;
+    return loadCourses(handleLoadError);
+  }
+
   state.courses = response.courses || [];
   state.courseTotal = response.total || 0;
   renderCourses();
