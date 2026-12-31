@@ -466,7 +466,6 @@ function bindEditDialog() {
       showToast(error.message, true);
     } finally {
       if (submitButton) submitButton.disabled = false;
-      pendingId = null;
     }
   });
 }
@@ -521,7 +520,6 @@ function bindDropDialog() {
       showToast(error.message, true);
     } finally {
       if (submitButton) submitButton.disabled = false;
-      pendingId = null;
     }
   });
 }
