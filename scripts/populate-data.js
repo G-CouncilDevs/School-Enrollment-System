@@ -37,19 +37,7 @@ try {
     return c;
   }
 
-  // 3. Clean up existing operational data only (Preserve Employee and Course collections)
-  console.log("Cleaning up previous enrollments, blocks, students, semesters, and counter...");
-  await Promise.all([
-    Enrollment.deleteMany({}),
-    CourseEnrollment.deleteMany({}),
-    CourseRecord.deleteMany({}), // student IDs are reused, so old records would carry over
-    Block.deleteMany({}),
-    Semester.deleteMany({}),
-    Student.deleteMany({}),
-    Counter.deleteMany({}),
-  ]);
-
-  // 4. Update / configure Programs with courses from 1st to 4th year
+  // 3. Update / configure Programs with courses from 1st to 4th year
   console.log("Updating programs with curriculum courses...");
 
   const bscsCourses = [
@@ -162,7 +150,7 @@ try {
 
   console.log(`Configured BSCS (${bscs.courses.length} courses) & BSIT (${bsit.courses.length} courses)`);
 
-  // 5. Create Semesters (1st Term & 2nd Term 2026)
+  // 4. Create Semesters (1st Term & 2nd Term 2026)
   // Collect all courses for 1st Term and 2nd Term offerings
   const term1CourseCodes = [
     "CC 1", "CC 2", "HUM 1", "STS 1", "SS 1C", "PATHFit 1",
@@ -175,6 +163,21 @@ try {
     "DAA", "ATFL", "OOP", "DIGDESIGN Lec", "DIGDESIGN Lab", "GE Elect 4", "PATHFit 4",
     "CCNA2", "WEBPROG Lec", "WEBPROG Lab", "IAS", "PT",
   ];
+
+  // Look up every course before deleting anything, so a missing one can't leave the database empty
+  [...term1CourseCodes, ...term2CourseCodes].forEach(getCourse);
+
+  // Clean up existing operational data only (Preserve Employee and Course collections)
+  console.log("Cleaning up previous enrollments, blocks, students, semesters, and counter...");
+  await Promise.all([
+    Enrollment.deleteMany({}),
+    CourseEnrollment.deleteMany({}),
+    CourseRecord.deleteMany({}), // student IDs are reused, so old records would carry over
+    Block.deleteMany({}),
+    Semester.deleteMany({}),
+    Student.deleteMany({}),
+    Counter.deleteMany({}),
+  ]);
 
   const semester1 = await Semester.create({
     semester_term: "1st",
@@ -200,7 +203,7 @@ try {
 
   console.log("Created Semesters: 1st Term 2026 and 2nd Term 2026");
 
-  // 6. Define Blocks for both semesters across 1st and 2nd Year
+  // 5. Define Blocks for both semesters across 1st and 2nd Year
   // Term 1 course plans
   const bscsYear1Term1Courses = [
     { course: getCourse("CC 1")._id, schedule: "MWF 08:00 - 09:00", room: "CL-1" },
@@ -386,7 +389,7 @@ try {
     );
   }
 
-  // 7. Create 32 Students
+  // 6. Create 32 Students
   console.log("Creating 32 students...");
   const rawStudents = [
     // Year 1 BSCS Group A
