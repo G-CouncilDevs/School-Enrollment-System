@@ -157,6 +157,27 @@ export async function loadEnrollments() {
   renderEnrollments();
 }
 
+// Tell the user the page's data is incomplete.
+export function showLoadError(error) {
+  showToast(error.message, true);
+  const rows = document.querySelector("#enrollment-rows");
+  if (rows) {
+    rows.innerHTML = '<tr><td colspan="6" class="empty">Unable to load. Reload the page to try again.</td></tr>';
+  }
+}
+
+// Show the newly selected semester. The old rows go first, so they can't be mistaken for it.
+async function changeSemester() {
+  renderBlocks();
+  enrollmentState.enrollments = [];
+  renderEnrollments();
+  try {
+    await loadEnrollments();
+  } catch (error) {
+    showLoadError(error);
+  }
+}
+
 // Store selected student and copy its details into the existing-student form.
 async function fillSelectedStudent(student) {
   enrollmentState.selectedStudent = student;
@@ -606,14 +627,8 @@ export function bindEnrollmentEvents() {
       }
     },
   );
-  document.querySelector("#enroll-term")?.addEventListener("change", async () => {
-    renderBlocks();
-    await loadEnrollments();
-  });
-  document.querySelector("#enroll-year")?.addEventListener("change", async () => {
-    renderBlocks();
-    await loadEnrollments();
-  });
+  document.querySelector("#enroll-term")?.addEventListener("change", changeSemester);
+  document.querySelector("#enroll-year")?.addEventListener("change", changeSemester);
   document.querySelectorAll("[data-sections]").forEach((select) => {
     select.addEventListener("change", renderBlockCourses);
   });
