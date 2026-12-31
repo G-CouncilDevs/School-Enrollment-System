@@ -1,6 +1,6 @@
 import { enrollmentState } from "./enrollment-state.js";
 import { escapeHtml, showToast } from "./ui.js";
-import { requestJson, putJson, deleteJson } from "./api.js";
+import { fetchAll, requestJson, putJson, deleteJson } from "./api.js";
 import {
     getSelectedSemester,
     renderBlockCourses,
@@ -110,8 +110,7 @@ function getSelectedCourseIds(container) {
 
 // Reload semesters from API to update seat availability.
 export async function refreshSemesters() {
-  const response = await requestJson("/semesters?page=1&limit=100");
-  enrollmentState.semesters = response.semesters || [];
+  enrollmentState.semesters = await fetchAll("/semesters", "semesters");
   enrollmentState.selectedSemester = getSelectedSemester() || null;
 }
 
@@ -129,10 +128,11 @@ export async function loadEnrollments() {
     return;
   }
 
-  const response = await requestJson(
-    `/enrollments?semester=${encodeURIComponent(semester._id)}&page=1&limit=100`,
+  const enrollments = await fetchAll(
+    `/enrollments?semester=${encodeURIComponent(semester._id)}`,
+    "enrollments",
   );
-  enrollmentState.enrollments = response.enrollments || [];
+  enrollmentState.enrollments = enrollments;
   renderEnrollments();
 }
 

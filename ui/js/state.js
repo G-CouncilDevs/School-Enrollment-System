@@ -6,7 +6,6 @@ export const state = {
   students: [],
   programs: [],
   enrollments: [],
-  blocks: [],
   semesters: [],
   selectedSemester: null,
   coursePage: 1,

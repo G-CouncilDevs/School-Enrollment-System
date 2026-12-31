@@ -35,6 +35,18 @@ export async function requestJson(path, options = {}) {
   return responseBody;
 }
 
+// Fetch every page of a list endpoint; the API returns at most 100 items per page.
+export async function fetchAll(path, key) {
+  const all = [];
+  const separator = path.includes("?") ? "&" : "?";
+  for (let page = 1; ; page += 1) {
+    const response = await requestJson(`${path}${separator}page=${page}&limit=100`);
+    const list = response[key] || [];
+    all.push(...list);
+    if (list.length === 0 || all.length >= response.total) return all;
+  }
+}
+
 export function postJson(path, payload) {
   return requestJson(path, {
     method: "POST",

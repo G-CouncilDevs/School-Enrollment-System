@@ -1,5 +1,5 @@
 // API operations used by the course dashboard.
-import { deleteJson, postJson, putJson, requestJson } from "./api.js";
+import { deleteJson, fetchAll, postJson, putJson, requestJson } from "./api.js";
 
 // Shared dashboard data and pagination settings.
 import { PAGE_SIZE, state } from "./state.js";
@@ -78,19 +78,8 @@ export function renderCourses() {
 }
 
 // Fetch all courses across pages without search or program filters.
-export async function fetchAllCourses() {
-  const all = [];
-  let page = 1;
-  while (true) {
-    const response = await requestJson(`/courses?page=${page}&limit=100`);
-    const list = response.courses || [];
-    all.push(...list);
-    if (!response.total || all.length >= response.total || list.length === 0) {
-      break;
-    }
-    page += 1;
-  }
-  return all;
+export function fetchAllCourses() {
+  return fetchAll("/courses", "courses");
 }
 
 // Load the complete list of courses into shared state.
@@ -186,10 +175,10 @@ export async function openCourseRosterDialog(course) {
   try {
     const sem = state.selectedSemester;
     const semParam = sem ? `&semester=${encodeURIComponent(sem._id)}` : "";
-    const response = await requestJson(
-      `/students?course=${encodeURIComponent(course._id)}${semParam}&page=1&limit=100`,
+    const students = await fetchAll(
+      `/students?course=${encodeURIComponent(course._id)}${semParam}`,
+      "students",
     );
-    const students = response.students || [];
 
     const termText = sem ? ` (${sem.semester_term} Term ${sem.academic_year})` : "";
     sub.textContent = `${students.length} student${students.length === 1 ? "" : "s"} enrolled${termText}`;
