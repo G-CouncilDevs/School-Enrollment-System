@@ -1,4 +1,5 @@
 import { deleteJson, fetchAll, postJson, putJson, requestJson } from "./api.js";
+import { loadAllCourses } from "./courses.js";
 import { PAGE_SIZE, state } from "./state.js";
 import {
   escapeHtml,
@@ -72,6 +73,7 @@ let courseRecords = [];
 // Show the selected student's course records. Passed courses satisfy prerequisites.
 async function loadCourseRecords() {
   const student = state.selectedStudent;
+  if (state.allCourses.length === 0) await loadAllCourses();
   const records = await fetchAll(`/course-records?student=${student._id}`, "records");
   if (state.selectedStudent !== student) return;
   courseRecords = records;
