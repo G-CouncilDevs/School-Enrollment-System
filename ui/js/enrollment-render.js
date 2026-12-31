@@ -162,29 +162,19 @@ export function renderBlocks(container = null) {
       select.value = prevValue;
     } else {
       select.value = "";
-      if (
-        enrollmentState.selectedBlock &&
-        String(enrollmentState.selectedBlock._id) === String(prevValue)
-      ) {
-        enrollmentState.selectedBlock = null;
-      }
     }
   });
 
   renderBlockCourses();
 }
 
-// Store the block selected for the current enrollment.
-export function selectBlock(event) {
-  enrollmentState.selectedBlock =
-    enrollmentState.blocks.find(
-      (block) => String(block._id) === String(event.target.value),
-    ) || null;
-  renderBlockCourses();
-}
-
-// Show selected block courses and their prerequisite names.
+// Show the courses, with prerequisite names, of the section selected in the visible tab.
 export function renderBlockCourses() {
+  const activePart = document.querySelector("#mode-new")?.checked ? "#new-part" : "#existing-part";
+  const blockId = document.querySelector(`${activePart} [data-sections]`)?.value;
+  enrollmentState.selectedBlock =
+    enrollmentState.blocks.find((block) => String(block._id) === blockId) || null;
+
   const courses = enrollmentState.selectedBlock?.courses || [];
   const offerings = enrollmentState.selectedSemester?.offerings || [];
   const offeringByCourse = new Map(

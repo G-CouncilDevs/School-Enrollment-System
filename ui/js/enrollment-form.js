@@ -6,7 +6,6 @@ import {
     renderBlockCourses,
     renderBlocks,
     renderProgramMajor,
-    selectBlock,
 } from "./enrollment-render.js";
 import { renderEnrollments } from "./enrollment-table.js";
 
@@ -112,6 +111,22 @@ function getSelectedCourseIds(container) {
 export async function refreshSemesters() {
   enrollmentState.semesters = await fetchAll("/semesters", "semesters");
   enrollmentState.selectedSemester = getSelectedSemester() || null;
+}
+
+// Clear the form but stay on the current term, so the sections, courses and
+// enrollment table all keep describing the same semester.
+function resetEnrollmentForm() {
+  const term = document.querySelector("#enroll-term");
+  const year = document.querySelector("#enroll-year");
+  const selected = [term?.value, year?.value];
+  document.querySelector("#enroll-form")?.reset();
+  if (term) term.value = selected[0];
+  if (year) year.value = selected[1];
+
+  document.querySelectorAll("[data-majors]").forEach((select) => renderProgramMajor("", select));
+  clearFieldErrors(document.querySelector("#enroll-form"));
+  enrollmentState.selectedStudent = null;
+  renderBlocks();
 }
 
 // Load enrollments for the currently selected semester.
@@ -256,6 +271,21 @@ function bindStudentSearch() {
   });
 }
 
+// Report a saved enrollment and refresh the page. The form is cleared first, so a failed
+// refresh can't leave it filled in and let the same student be submitted twice.
+async function finishEnrollment(response, title) {
+  const summary = formatEnrollmentSummary(response, title);
+  showToast(summary, response.enrolled?.length === 0);
+  resetEnrollmentForm();
+  try {
+    await refreshSemesters();
+    renderBlockCourses();
+    await loadEnrollments();
+  } catch {
+    showToast(`${summary}\nThe page could not refresh. Reload it to see the latest data.`, true);
+  }
+}
+
 // Submit an existing-student enrollment using the selected student and block.
 async function submitExistingEnrollment(event) {
   event.preventDefault();
@@ -273,7 +303,6 @@ async function submitExistingEnrollment(event) {
     return;
   }
 
-  const form = event.currentTarget;
   setSubmitting(true);
   try {
     const response = await requestJson("/enrollments", {
@@ -288,16 +317,7 @@ async function submitExistingEnrollment(event) {
       }),
     });
 
-    showToast(
-      formatEnrollmentSummary(response, "Enrollment created."),
-      response.enrolled?.length === 0,
-    );
-    form.reset();
-    enrollmentState.selectedStudent = null;
-    enrollmentState.selectedBlock = null;
-    await refreshSemesters();
-    renderBlockCourses();
-    await loadEnrollments();
+    await finishEnrollment(response, "Enrollment created.");
   } catch (error) {
     showToast(error.message, true);
   } finally {
@@ -335,7 +355,6 @@ async function submitNewEnrollment(event) {
     return;
   }
 
-  const form = event.currentTarget;
   setSubmitting(true);
   try {
     const response = await requestJson("/enrollments", {
@@ -359,21 +378,7 @@ async function submitNewEnrollment(event) {
       }),
     });
 
-    showToast(
-      formatEnrollmentSummary(
-        response,
-        `Student ${response.enrollment.student} created.`,
-      ),
-      response.enrolled?.length === 0,
-    );
-    form.reset();
-    clearFieldErrors(newPart);
-    const coursesError = document.querySelector('[data-error-for="courses"]');
-    if (coursesError) coursesError.textContent = "";
-    enrollmentState.selectedBlock = null;
-    await refreshSemesters();
-    renderBlockCourses();
-    await loadEnrollments();
+    await finishEnrollment(response, `Student ${response.enrollment.student} created.`);
   } catch (error) {
     showToast(error.message, true);
   } finally {
@@ -592,7 +597,7 @@ export function bindEnrollmentEvents() {
     await loadEnrollments();
   });
   document.querySelectorAll("[data-sections]").forEach((select) => {
-    select.addEventListener("change", selectBlock);
+    select.addEventListener("change", renderBlockCourses);
   });
   document.querySelectorAll("[data-programs]").forEach((select) => {
     select.addEventListener("change", (event) => {
@@ -614,19 +619,13 @@ export function bindEnrollmentEvents() {
       renderBlocks(container);
     });
   });
+  document.querySelectorAll('[name="mode"]').forEach((radio) => {
+    radio.addEventListener("change", renderBlockCourses);
+  });
   bindStudentSearch();
   bindEditDialog();
   bindDropDialog();
   document.querySelector("#enrollment-search")?.addEventListener("input", renderEnrollments);
   bindExtraCourse();
-  document.querySelector("#enroll-cancel")?.addEventListener("click", () => {
-    document.querySelector("#enroll-form")?.reset();
-    clearFieldErrors(document.querySelector("#new-part"));
-    clearFieldErrors(document.querySelector("#existing-part"));
-    const coursesError = document.querySelector('[data-error-for="courses"]');
-    if (coursesError) coursesError.textContent = "";
-    enrollmentState.selectedStudent = null;
-    enrollmentState.selectedBlock = null;
-    renderBlockCourses();
-  });
+  document.querySelector("#enroll-cancel")?.addEventListener("click", resetEnrollmentForm);
 }
