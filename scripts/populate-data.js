@@ -7,6 +7,7 @@ import Student from "../models/student_model.js";
 import Employee from "../models/employee_model.js";
 import Enrollment from "../models/enrollment_model.js";
 import CourseEnrollment from "../models/course_enrollment_model.js";
+import CourseRecord from "../models/course_record_model.js";
 import Counter from "../models/studentID_generator.js";
 
 await connectToMongoDB();
@@ -41,6 +42,7 @@ try {
   await Promise.all([
     Enrollment.deleteMany({}),
     CourseEnrollment.deleteMany({}),
+    CourseRecord.deleteMany({}), // student IDs are reused, so old records would carry over
     Block.deleteMany({}),
     Semester.deleteMany({}),
     Student.deleteMany({}),
