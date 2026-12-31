@@ -58,7 +58,9 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 3000;
 
 async function start() {
-  await connectToMongoDB();
+  if (!(await connectToMongoDB())) {
+    throw new Error("Could not connect to MongoDB");
+  }
   app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 }
 
