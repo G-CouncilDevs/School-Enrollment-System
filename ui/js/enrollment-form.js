@@ -183,6 +183,13 @@ async function fillSelectedStudent(student) {
     if (field) field.value = value || "";
   }
 
+  // Drop the previous student's choices right away, so they can't be submitted for this one.
+  for (const name of ["program", "standing_year", "block"]) {
+    existingPart.querySelector(`[name="${name}"]`).value = "";
+  }
+  enrollmentState.passedCourses = new Set();
+  renderBlocks(existingPart);
+
   // Pre-fill program and standing year from the previous enrollment, and load the
   // passed courses that decide which courses the student may take.
   let latest = null;
