@@ -113,15 +113,13 @@ export async function openCourseDialog(course = null) {
     try {
       await loadAllCourses();
     } catch (err) {
-      console.error("Failed to load courses for prerequisites:", err);
+      // An incomplete list would drop the prerequisites it can't show when saving.
+      showToast(`Could not load the courses: ${err.message}`, true);
+      return;
     }
   }
 
-  const prereqSource = (state.allCourses && state.allCourses.length)
-    ? state.allCourses
-    : state.courses;
-
-  const candidates = prereqSource
+  const candidates = state.allCourses
     .filter((candidate) => String(candidate._id) !== String(course?._id))
     .sort((a, b) => (a.code || "").localeCompare(b.code || ""));
 
