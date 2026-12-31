@@ -21,6 +21,9 @@ export async function verifyPassword(password, storedValue) {
   if (algorithm !== "scrypt" || !salt || !storedHash) return false;
 
   const storedBuffer = Buffer.from(storedHash, "hex");
+  // A malformed hash decodes to fewer bytes; an empty one would match any password.
+  if (storedBuffer.length !== KEY_LENGTH) return false;
+
   const derivedKey = await scrypt(password, salt, storedBuffer.length);
   const derivedBuffer = Buffer.from(derivedKey);
 
