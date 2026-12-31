@@ -81,6 +81,9 @@ export async function createEnrollment(req, res, next) {
         if (String(block.semester) !== String(semester._id)) {
             return res.status(400).json({error: "That block is not in this semester"})
         }
+        if (block.program && String(block.program) !== String(req.body.program)) {
+            return res.status(400).json({error: `Section ${block.section_name} belongs to a different program`})
+        }
 
         const standingYear = newStudent ? 1 : Number(req.body.standing_year)
         if (!newStudent && (!Number.isInteger(standingYear) || standingYear < 1 || standingYear > 4)) {
@@ -280,6 +283,7 @@ export async function updateEnrollment(req, res, next) {
         const enrollment = await Enrollment.findById(id)
         if (!enrollment) return res.status(404).json({error: "Enrollment not found"})
  
+        const block = await Block.findById(enrollment.block)
         const changes = {}
  
         if (req.body.standing_year !== undefined) {
@@ -287,7 +291,6 @@ export async function updateEnrollment(req, res, next) {
             if (!Number.isInteger(yr) || yr < 1 || yr > 4) {
                 return res.status(400).json({error: "standing_year must be between 1 and 4"})
             }
-            const block = await Block.findById(enrollment.block)
             const blockYear = block?.year_level || getBlockYearLevel(block?.section_name)
             if (blockYear && blockYear !== yr) {
                 return res.status(400).json({
@@ -313,6 +316,13 @@ export async function updateEnrollment(req, res, next) {
             }
             if (!await Program.exists({ _id: req.body.program })) {
                 return res.status(400).json({error: "Program does not exist"})
+            }
+            // An unchanged program is allowed, so older mismatched enrollments stay editable
+            const programChanged = String(enrollment.program) !== String(req.body.program)
+            if (programChanged && block?.program && String(block.program) !== String(req.body.program)) {
+                return res.status(400).json({
+                    error: `Section ${block.section_name} belongs to a different program. Remove this enrollment and enroll the student in a section of the new program.`
+                })
             }
             changes.program = req.body.program
         }
