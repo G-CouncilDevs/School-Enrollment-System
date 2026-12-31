@@ -153,7 +153,8 @@ export async function loadStudents(handleLoadError) {
   });
   if (search) params.set("search", search);
   if (programId) params.set("program", programId);
-  if (semesterId) params.set("semester", semesterId);
+  // A search covers every registered student, including those not enrolled this term.
+  if (semesterId && !search) params.set("semester", semesterId);
 
   setLoading("#student-list", "Loading students…");
   const requestId = ++latestStudentRequest;
