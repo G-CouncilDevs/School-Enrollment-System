@@ -53,7 +53,8 @@ export async function getStudents(req, res, next) {
             enrollmentFilter.program = req.query.program
         }
 
-        if (req.query.semester && !req.query.course) {
+        // With only a course, the semester is applied to the course lookup below
+        if (req.query.semester && (req.query.program || !req.query.course)) {
             if (!isId(req.query.semester)) {
                 return res.status(400).json({error: "Invalid semester id"})
             }
