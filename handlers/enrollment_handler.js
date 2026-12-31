@@ -23,6 +23,7 @@ import { getBlockYearLevel } from "../helper/year_helper.js";
 //   not_open              the course isn't offered (or is switched off) this semester
 //   already_passed        the student has already passed it
 //   missing_prerequisites a prerequisite hasn't been passed
+//   no_section            an extra course that no section teaches this semester
 //   no_seat               the course is full
 // The student can add a missing prerequisite afterwards with POST /course-enrollments.
 export async function createEnrollment(req, res, next) {
@@ -122,6 +123,22 @@ export async function createEnrollment(req, res, next) {
             offerings
         )
  
+        // An extra course is taken in the section that teaches it, not in the student's own block
+        const otherBlocks = await Block.find({
+            semester: semester._id,
+            "courses.course": { $in: selectedCourseIds.filter(id => !blockCourseIds.has(id)) }
+        }).sort({ section_name: 1, _id: 1 })
+        const findBlock = (courseId) => blockCourseIds.has(String(courseId))
+            ? block
+            : otherBlocks.find(b => b.courses.some(c => String(c.course) === String(courseId)))
+
+        const available = eligible.filter(({ course }) => findBlock(course._id))
+        for (const { course } of eligible) {
+            if (!findBlock(course._id)) {
+                skipped.push({ course: course._id, code: course.code, name: course.name, reason: "no_section" })
+            }
+        }
+
         // Assigned only once the request is valid, so rejected requests don't use up ids
         if (newStudent) studentData._id = await nextStudentID()
 
@@ -146,12 +163,12 @@ export async function createEnrollment(req, res, next) {
 
             const enrolled = []
             const noSeat = []
-            for (const { course, capacity } of eligible) {
+            for (const { course, capacity } of available) {
                 const info = { course: course._id, code: course.code, name: course.name }
                 const record = await claimSeat({
                     enrollment: created,
                     courseId:   course._id,
-                    blockId:    block._id,
+                    blockId:    findBlock(course._id)._id,
                     source:     blockCourseIds.has(String(course._id)) ? "block" : "prerequisite",
                     capacity,
                     session

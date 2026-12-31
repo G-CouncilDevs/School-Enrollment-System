@@ -266,7 +266,12 @@ export function renderExtraCourseOptions() {
       );
       if (!course) return null;
       const available = Math.max((offering.capacity || 0) - (offering.enrolled || 0), 0);
-      const reason = getIneligibleReason(course);
+      const taught = enrollmentState.blocks.some(
+        (block) =>
+          String(block.semester?._id || block.semester) === String(enrollmentState.selectedSemester._id) &&
+          block.courses.some((entry) => String(entry.course?._id || entry.course) === courseId),
+      );
+      const reason = getIneligibleReason(course) || (taught ? "" : "No section teaches it");
       const note = reason || `${available}/${offering.capacity} seats`;
       return {
         id: courseId,

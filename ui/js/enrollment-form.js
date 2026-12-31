@@ -33,6 +33,7 @@ function setSubmitting(isSubmitting) {
 
 const SKIPPED_REASONS = {
   no_seat: "Full",
+  no_section: "No section teaches it",
   missing_prerequisites: "Missing prerequisite",
   already_passed: "Already passed",
   not_open: "Closed",
