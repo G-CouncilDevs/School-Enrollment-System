@@ -6,7 +6,7 @@ import {
   renderBlocks,
   getBlockYearLevel,
 } from "./enrollment-render.js";
-import { loadEnrollments, bindEnrollmentEvents } from "./enrollment-form.js";
+import { loadEnrollments, bindEnrollmentEvents, showLoadError } from "./enrollment-form.js";
 
 export { getBlockYearLevel };
 
@@ -27,11 +27,15 @@ async function loadReferenceData() {
 
 // Initialize enrollment data, controls, and event handlers.
 export async function initializeEnrollment() {
-  await loadReferenceData();
-  renderPrograms();
-  renderAcademicYears();
-  renderBlocks();
   bindEnrollmentEvents();
-  await loadEnrollments();
+  try {
+    await loadReferenceData();
+    renderPrograms();
+    renderAcademicYears();
+    renderBlocks();
+    await loadEnrollments();
+  } catch (error) {
+    showLoadError(error);
+  }
   return enrollmentState;
 }
