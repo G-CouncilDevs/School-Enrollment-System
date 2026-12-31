@@ -136,7 +136,9 @@ export async function createEnrollment(req, res, next) {
                 block:         req.body.block,
                 standing_year: newStudent ? 1 : req.body.standing_year
             }], { session })
- 
+
+            await Block.updateOne({ _id: block._id }, { $addToSet: { students: student } }, { session })
+
             const enrolled = []
             const noSeat = []
             for (const { course, capacity } of eligible) {
@@ -347,6 +349,11 @@ export async function deleteEnrollment(req, res, next) {
  
             await CourseEnrollment.deleteMany({ enrollment: id }, { session })
             await Enrollment.deleteOne({ _id: id }, { session })
+            await Block.updateOne(
+                { _id: enrollment.block },
+                { $pull: { students: enrollment.student } },
+                { session }
+            )
             released = records.length
         })
  
