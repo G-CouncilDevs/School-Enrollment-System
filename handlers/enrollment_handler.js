@@ -177,6 +177,12 @@ export async function createEnrollment(req, res, next) {
                 else noSeat.push({ ...info, reason: "no_seat" })
             }
  
+            // Throwing rolls everything back, so no enrollment is left without courses
+            if (enrolled.length === 0) {
+                const reasons = [...skipped, ...noSeat].map(c => `${c.code} (${c.reason.replaceAll("_", " ")})`)
+                throw Object.assign(new Error(`Not enrolled, no course is available: ${reasons.join(", ")}`), { status: 409 })
+            }
+
             result = { created, enrolled, noSeat }
         })
  
